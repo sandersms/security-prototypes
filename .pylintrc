@@ -1,0 +1,5 @@
+# pylintrc file
+
+[FORMAT]
+# maximum number of characters on a single line
+max-line-length=120

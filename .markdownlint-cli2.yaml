@@ -1,0 +1,9 @@
+---
+# name: Markdownlint-cli2 configuration parameters
+
+ignores:
+    - "cisa_reports/"
+
+config:
+    MD013:
+        line_length: 120
