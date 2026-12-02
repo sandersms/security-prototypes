@@ -118,21 +118,18 @@ def affected_vendor_products(cve: dict) -> dict:
 
     for match in cve.get("affected", []):
         for item in match.get("affectedData", []):
-            print(item)
             vendor = item.get("vendor", "")
             product = item.get("product", "")
-            versions = item.get("versions", [])
+            versions: list[dict] = []
 
-#            for vers in match.get("versions", []):
-#                print(vers)
-#                if vers.get("status", "") == "affected":
-#                    afflicted = {
-#                        "version": vers.get("version", ""),
-#                        "fixed": vers.get("lessThan", ""),
-#                    }
-#                    versions.append(afflicted)
+            for vers in item.get("versions", []):
+                if vers.get("status", "") == "affected":
+                    afflicted = {
+                        "version": vers.get("version", ""),
+                        "before": vers.get("lessThan", ""),
+                    }
+                    versions.append(afflicted)
 
-            print(versions)
             records = {
                 "vendor": vendor,
                 "product": product,
@@ -142,45 +139,11 @@ def affected_vendor_products(cve: dict) -> dict:
     return records
 
 
-def affected_products(cve: dict) -> list[dict]:
-    """Find the affected product, vendor, and version fields"""
-    found: dict[tuple, dict] = {}
-
-    def visit(node: dict) -> None:
-        for match in node.get("cpeMatch", []):
-            criteria = match.get("criteria", "")
-            fields = split_cpe23(criteria)
-            if len(fields) < 6 or not criteria.startswith("cpe:2.3:"):
-                continue
-            vendor = fields[3].replace("\\", "")
-            product = fields[4].replace("\\", "")
-            version = fields[5].replace("\\", "")
-            record = {
-                "vendor": vendor,
-                "product": product,
-                "version": version,
-                "vulnerable": match.get("vulnerable", True),
-                "criteria": criteria,
-            }
-            for key in ("versionStartIncluding", "versionStartExcluding", "versionEndIncluding", "versionEndExcluding"):
-                if key in match:
-                    record[key] = match[key]
-            identity = tuple(sorted(record.items()))
-            found[identity] = record
-        for child in node.get("nodes", []):
-            visit(child)
-
-    for configuration in cve.get("configurations", []):
-        visit(configuration)
-    return sorted(found.values(), key=lambda item: (item["vendor"], item["product"], item["version"]))
-
-
 def normalize(item: dict) -> dict:
     """Pull together the desired data in a normalized package"""
     cve = item.get("cve", {})
     score, severity = cvss(cve)
     affected = affected_vendor_products(cve)
-#    products = affected_products(cve)
     return {
         "cve_id": cve.get("id", ""),
         "published": cve.get("published", ""),
