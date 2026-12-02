@@ -9,5 +9,6 @@ lint:
 	markdownlint-cli2 "**/*.md"
 
 	@echo "  > Running python lint ..."
-	pylint --recursive=true --disable=duplicate-code .
+	#pylint --recursive=true --disable=duplicate-code .
+	pylint --recursive=true .
 	

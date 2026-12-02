@@ -171,7 +171,7 @@ def fetch_all(start: datetime, end: datetime, api_key: str | None) -> list[dict]
     total = None
     while total is None or index < total:
         page = fetch_page(start, end, index, api_key)
-        print(page)
+#        print(page)
         total = page.get("totalResults", 0)
         records.extend(normalize(item) for item in page.get("vulnerabilities", []))
         index += page.get("resultsPerPage", PAGE_SIZE)
