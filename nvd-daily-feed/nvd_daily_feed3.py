@@ -16,8 +16,9 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 API_URL = "https://services.nvd.nist.gov/rest/json/cves/2.0"
+timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 DEFAULT_STATE = Path.home() / ".nvd_daily_feed_last_run"
-DEFAULT_OUTPUT = Path("nvd_daily_feed.json")
+DEFAULT_OUTPUT = Path(f"nvd_daily_feed_{timestamp}.json")
 PAGE_SIZE = 500
 
 
