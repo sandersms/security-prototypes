@@ -177,6 +177,28 @@ def fetch_all(start: datetime, end: datetime, api_key: str | None) -> list[dict]
     return records
 
 
+def filter_rej(records: list[dict]) -> dict:
+    """Filter the data to remove rejected CVEs"""
+    filtered: list[dict] = []
+
+    total = 0
+    for item in records:
+        if item.get("status", "").lower() != "rejected":
+            filtered.append(item)
+            total +=1
+
+    return filtered
+
+
+def filter_vuln(records: list[dict]) -> dict:
+    """Filter the vulnerability records"""
+    # first filter any rejected vulnerabilities from the list
+    filtered = filter_rej(records)
+
+    # filter by products that are monitored
+
+    return filtered
+
 def write_json(path: Path, start: datetime, end: datetime, records: list[dict]) -> None:
     """Write the information to a JSON file"""
     payload = {
@@ -220,16 +242,21 @@ def main() -> int:
 
     output = args.output or (DEFAULT_OUTPUT.with_suffix(".csv") if args.format == "csv" else DEFAULT_OUTPUT)
     records = fetch_all(start, end, os.getenv("NVD_API_KEY"))
+    #first pass filter to eliminate records that are rejected or not trackable.
+    print(f"Processed {len(records)} records")
+    filtered = filter_vuln(records)
+    print(f"filtered {len(filtered)} CVEs")
+
     output.parent.mkdir(parents=True, exist_ok=True)
     if args.format == "csv":
-        write_csv(output, records)
+        write_csv(output, filtered)
     else:
-        write_json(output, start, end, records)
+        write_json(output, start, end, filtered)
 
     # Advance the watermark only after the output was written successfully.
     args.state_file.parent.mkdir(parents=True, exist_ok=True)
     args.state_file.write_text(nvd_timestamp(end) + "\n")
-    print(f"Wrote {len(records)} CVEs to {output}")
+    print(f"Wrote {len(filtered)} CVEs to {output}")
     return 0
 
 
