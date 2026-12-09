@@ -120,7 +120,7 @@ def write_json(path: Path, published: datetime, records: list[dict]) -> None:
     payload = {
         "source": "NIST National Vulnerability Database",
         "retrieved_at": nvd_timestamp(utc_now()),
-        "published_window": timestamp,
+        "published_window": published,
         "total_results": len(records),
         "vulnerabilities": records,
     }
@@ -138,7 +138,8 @@ def main():
     args = parser.parse_args()
     print(f"Processing NVD file {args.filename} ...")
     raw_feed = get_nvd_feed(args.filename)
-    timestamp = raw_feed.get("timestamp")
+    filetime = raw_feed.get("timestamp")
+    print(filetime)
     total = raw_feed.get("totalResults")
     print(f"total entries {total} to process")
 
@@ -151,7 +152,7 @@ def main():
         sys.exit(1)
     else:
         print(f"Extracted {len(records)} vulnerabilities.")
-        write_json(output, timestamp, records)
+        write_json(output, filetime, records)
         print(f"Successfully saved to {output}")
 
 
