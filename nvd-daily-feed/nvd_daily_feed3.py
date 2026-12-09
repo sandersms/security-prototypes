@@ -20,6 +20,7 @@ timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 DEFAULT_STATE = Path.home() / ".nvd_daily_feed_last_run"
 DEFAULT_OUTPUT = Path(f"nvd_daily_feed_{timestamp}.json")
 PAGE_SIZE = 500
+WHITELIST_FILE = "whitelist.txt"
 
 
 def utc_now() -> datetime:
@@ -35,6 +36,20 @@ def parse_timestamp(value: str) -> datetime:
 def nvd_timestamp(value: datetime) -> str:
     """Adjust the timestamp for the Timezone"""
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def get_whitelist(filename):
+    """Retrieve the whitelist of products to check"""
+    try:
+        with open(filename, 'r', encoding='utf-8') as file:
+            return [line.strip() for line in file if line.strip()]
+
+    except FileNotFoundError:
+        print(f"file '{filename}' not found")
+        sys.exit(1)
+    except PermissionError:
+        print("No permission to read file")
+        sys.exit(1)
 
 
 def load_start(state_file: Path, end: datetime) -> datetime:
@@ -190,14 +205,28 @@ def filter_rej(records: list[dict]) -> dict:
     return filtered
 
 
-def filter_vuln(records: list[dict]) -> dict:
+def filter_by_products(vulnerabilities, products):
+    """Filter the extracted vulnerabilities by the target products to monitor"""
+    filtered = []
+    for vuln in vulnerabilities:
+        vuln_product = f"{vuln['product']}".lower()
+        if any(prod.lower() in vuln_product for prod in products):
+            filtered.append(vuln)
+    return filtered
+
+
+def filter_vuln(records: list[dict], whitelist) -> dict:
     """Filter the vulnerability records"""
     # first filter any rejected vulnerabilities from the list
-    filtered = filter_rej(records)
+    nonrejected = filter_rej(records)
+    print(f"Not Rejected {len(nonrejected)} CVEs")
 
     # filter by products that are monitored
+    filtered = filter_by_products(nonrejected, whitelist)
+    print(f"Filtered Product {len(filtered)} CVEs")
 
     return filtered
+
 
 def write_json(path: Path, start: datetime, end: datetime, records: list[dict]) -> None:
     """Write the information to a JSON file"""
@@ -235,6 +264,9 @@ def main() -> int:
     parser.add_argument("--since", help="Override start time, ISO-8601; e.g. 2026-09-15T17:00:00Z")
     args = parser.parse_args()
 
+    print("Get the whitelist of products to filter against")
+    whitelist = get_whitelist(WHITELIST_FILE)
+
     end = utc_now()
     start = parse_timestamp(args.since) if args.since else load_start(args.state_file, end)
     if start >= end:
@@ -244,8 +276,7 @@ def main() -> int:
     records = fetch_all(start, end, os.getenv("NVD_API_KEY"))
     #first pass filter to eliminate records that are rejected or not trackable.
     print(f"Processed {len(records)} records")
-    filtered = filter_vuln(records)
-    print(f"filtered {len(filtered)} CVEs")
+    filtered = filter_vuln(records, whitelist)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     if args.format == "csv":
