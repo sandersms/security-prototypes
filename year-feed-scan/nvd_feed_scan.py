@@ -3,7 +3,7 @@
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -19,6 +19,20 @@ def utc_now() -> datetime:
 def nvd_timestamp(value: datetime) -> str:
     """Adjust the timestamp for the Timezone"""
     return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
+def get_whitelist(filename):
+    """Retrieve the whitelist of products to check"""
+    try:
+        with open(filename, 'r', encoding='utf-8') as file:
+            return [line.strip() for line in file if line.strip()]
+
+    except FileNotFoundError:
+        print(f"file '{filename}' not found")
+        sys.exit(1)
+    except PermissionError:
+        print("No permission to read file")
+        sys.exit(1)
 
 
 def get_nvd_feed(filename):
@@ -104,14 +118,16 @@ def normalize(item: dict) -> dict:
     }
 
 
-def fetch_vulns(data):
+def fetch_vulns(data, whitelist):
     """Extract and process the vulnerability information"""
     records: list[dict] = []
 
     for item in data.get("vulnerabilities"):
         record = normalize(item)
         if record.get("status", "").lower() != "rejected":
-            records.append(record)
+            product = f"{record['product']}".lower()
+            if any(prod.lower() in product for prod in whitelist):
+                records.append(record)
     return records
 
 
@@ -139,11 +155,11 @@ def main():
     print(f"Processing NVD file {args.filename} ...")
     raw_feed = get_nvd_feed(args.filename)
     filetime = raw_feed.get("timestamp")
-    print(filetime)
     total = raw_feed.get("totalResults")
     print(f"total entries {total} to process")
 
-    records = fetch_vulns(raw_feed)
+    whitelist = get_whitelist(WHITELIST_FILE)
+    records = fetch_vulns(raw_feed, whitelist)
 
     output = DEFAULT_OUTPUT
 
